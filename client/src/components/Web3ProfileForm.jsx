@@ -10,13 +10,14 @@ function Web3ProfileForm({ jwtToken, walletAddress, onProfileComplete }) {
     setLoading(true);
     const tid = toast.loading("Submitting profile to admin...");
     try {
+      const bodyData = { ...formData, mobileNo: `+91 ${formData.mobileNo}` };
       const res = await fetch("http://localhost:3001/api/register", {
         method: "POST",
         headers: { 
           "Content-Type": "application/json",
           "Authorization": `Bearer ${jwtToken}`
         },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(bodyData)
       });
       const data = await res.json();
       if(!res.ok) throw new Error(data.error);
@@ -40,7 +41,26 @@ function Web3ProfileForm({ jwtToken, walletAddress, onProfileComplete }) {
        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
          <input required type="text" placeholder="Full Name" className="p-3 bg-gray-800 rounded-xl border border-gray-700 text-white focus:border-indigo-500 focus:outline-none" value={formData.name} onChange={e=>setFormData({...formData, name: e.target.value})} />
          <input required type="email" placeholder="Email Address" className="p-3 bg-gray-800 rounded-xl border border-gray-700 text-white focus:border-indigo-500 focus:outline-none" value={formData.email} onChange={e=>setFormData({...formData, email: e.target.value})}/>
-         <input required type="tel" placeholder="Mobile Number" className="p-3 bg-gray-800 rounded-xl border border-gray-700 text-white focus:border-indigo-500 focus:outline-none" value={formData.mobileNo} onChange={e=>setFormData({...formData, mobileNo: e.target.value})}/>
+         <div className="flex">
+             <span className="inline-flex items-center px-4 border border-r-0 border-gray-700 rounded-l-xl bg-gray-800 text-gray-400 text-sm font-medium">
+                 +91
+             </span>
+             <input 
+                 required 
+                 type="tel" 
+                 placeholder="XXXXX XXXXX" 
+                 className="flex-1 w-full p-3 bg-gray-800 rounded-r-xl border border-gray-700 text-white focus:border-indigo-500 focus:outline-none" 
+                 value={formData.mobileNo} 
+                 maxLength="11"
+                 onChange={e => {
+                     let val = e.target.value.replace(/\D/g, '');
+                     if (val.length > 5) {
+                         val = val.substring(0, 5) + ' ' + val.substring(5, 10);
+                     }
+                     setFormData({...formData, mobileNo: val});
+                 }}
+             />
+         </div>
          <input required type="text" placeholder="Government ID / Voter ID No." className="p-3 bg-gray-800 rounded-xl border border-gray-700 text-white focus:border-indigo-500 focus:outline-none" value={formData.documentId} onChange={e=>setFormData({...formData, documentId: e.target.value})} />
          
          <div className="text-xs text-gray-500 font-mono bg-gray-950 p-2 rounded border border-gray-800 break-all mt-2">

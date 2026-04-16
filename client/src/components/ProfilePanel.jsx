@@ -11,6 +11,19 @@ const INDIAN_STATES = [
   "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"
 ];
 
+const formatMobileNumber = (mobile) => {
+  if (!mobile) return 'N/A';
+  const cleaned = mobile.replace(/\D/g, '');
+  let numberPart = cleaned;
+  if (cleaned.startsWith('91') && cleaned.length > 10) {
+     numberPart = cleaned.substring(2);
+  }
+  if (numberPart.length >= 10) {
+     return `+91 ${numberPart.substring(0, 5)} ${numberPart.substring(5, 10)}`;
+  }
+  return mobile;
+};
+
 const StateSelect = ({ value, onChange }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -80,14 +93,8 @@ function ProfilePanel({ currentUser, jwtToken, onUserUpdate, onBack }) {
     };
   });
   
-  const [altMobile, setAltMobile] = useState(() => {
-    let mob = currentUser?.alternateMobileNo || '';
-    if (mob.startsWith('+91 ')) mob = mob.substring(4);
-    else if (mob.startsWith('+91')) mob = mob.substring(3);
-    return mob.trim();
-  });
   const [updating, setUpdating] = useState(false);
-  const hasProfileData = Boolean(currentUser?.residentialAddress || currentUser?.alternateMobileNo);
+  const hasProfileData = Boolean(currentUser?.residentialAddress);
   const [isEditing, setIsEditing] = useState(!hasProfileData);
 
   const [searchDocId, setSearchDocId] = useState('');
@@ -128,11 +135,10 @@ function ProfilePanel({ currentUser, jwtToken, onUserUpdate, onBack }) {
     const tid = toast.loading("Updating profile...");
     try {
       const fullAddress = `${addressFields.street}, ${addressFields.district}, ${addressFields.state}, ${addressFields.pincode}`.replace(/^[\s,]+|[\s,]+$/g, '').trim();
-      const mobileToSave = altMobile ? `+91 ${altMobile}` : '';
       const res = await fetch("http://localhost:3001/api/profile", {
         method: "PUT",
         headers,
-        body: JSON.stringify({ residentialAddress: fullAddress, alternateMobileNo: mobileToSave })
+        body: JSON.stringify({ residentialAddress: fullAddress })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -259,39 +265,15 @@ function ProfilePanel({ currentUser, jwtToken, onUserUpdate, onBack }) {
                             </div>
                             
                             <div>
-                                <label className="block text-sm font-medium text-gray-400 mb-3 border-b border-gray-800 pb-2">Contact Details</label>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-xs text-gray-500 mb-1">Mobile Number</label>
-                                        <div className="flex">
-                                            <span className="inline-flex items-center px-4 rounded-l-xl border border-r-0 border-gray-700 bg-gray-800 text-gray-400 text-sm font-medium">
-                                                +91
-                                            </span>
-                                            <input 
-                                               type="tel"
-                                               className="flex-1 w-full bg-gray-900 border border-gray-700 rounded-r-xl px-4 py-3 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors text-white text-sm"
-                                               placeholder="XXXXX XXXXX"
-                                               value={altMobile}
-                                               maxLength="11"
-                                               onChange={e => {
-                                                   let val = e.target.value.replace(/\D/g, '');
-                                                   if (val.length > 5) {
-                                                       val = val.substring(0, 5) + ' ' + val.substring(5, 10);
-                                                   }
-                                                   setAltMobile(val);
-                                               }}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div>
                                 <label className="block text-sm font-medium text-gray-400 mb-3 border-b border-gray-800 pb-2">Static Details</label>
                                 <div className="flex flex-col space-y-3">
                                     <div className="flex-1 w-full bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center justify-between">
                                         <span className="text-xs text-gray-500 font-medium">Email</span>
                                         <span className="text-sm text-white font-medium truncate ml-2">{currentUser?.email || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex-1 w-full bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center justify-between">
+                                        <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Primary Mobile</span>
+                                        <span className="text-sm text-white font-medium truncate ml-2">{formatMobileNumber(currentUser?.mobileNo)}</span>
                                     </div>
                                     <div className="flex-1 w-full bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center justify-between">
                                         <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Government ID</span>
@@ -323,21 +305,15 @@ function ProfilePanel({ currentUser, jwtToken, onUserUpdate, onBack }) {
                             </div>
                             
                             <div>
-                                <label className="block text-sm font-medium text-gray-400 mb-3 border-b border-gray-800 pb-2">Contact Details</label>
-                                <div className="bg-gray-900 border border-gray-800 rounded-xl p-4">
-                                    <p className="text-white text-sm">
-                                        <span className="text-gray-500 mr-2">Mobile:</span> 
-                                        {currentUser?.alternateMobileNo || 'Not set'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div>
                                 <label className="block text-sm font-medium text-gray-400 mb-3 border-b border-gray-800 pb-2">Static Details</label>
                                 <div className="flex flex-col space-y-3">
                                     <div className="flex-1 w-full bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center justify-between">
                                         <span className="text-xs text-gray-500 font-medium">Email</span>
                                         <span className="text-sm text-white font-medium truncate ml-2">{currentUser?.email || 'N/A'}</span>
+                                    </div>
+                                    <div className="flex-1 w-full bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center justify-between">
+                                        <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Primary Mobile</span>
+                                        <span className="text-sm text-white font-medium truncate ml-2">{formatMobileNumber(currentUser?.mobileNo)}</span>
                                     </div>
                                     <div className="flex-1 w-full bg-gray-900 px-4 py-3 rounded-xl border border-gray-800 flex items-center justify-between">
                                         <span className="text-xs text-gray-500 font-medium whitespace-nowrap">Government ID</span>

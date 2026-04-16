@@ -176,7 +176,25 @@ function App() {
             )}
 
             {isAdmin && <AdminPanel jwtToken={jwtToken} contract={contract} electionStatus={electionStatus} fetchState={fetchElectionState} currentElectionId={currentElectionId} />}
-            <UserPanel contract={contract} candidates={candidates} electionStatus={electionStatus} account={account} fetchState={fetchElectionState} disabledOverride={!isAdmin && !kycUser?.documentApproved} currentElectionId={currentElectionId} />
+            <UserPanel 
+              contract={contract} 
+              candidates={candidates} 
+              electionStatus={electionStatus} 
+              account={account} 
+              fetchState={fetchElectionState} 
+              disabledOverride={!isAdmin && !kycUser?.documentApproved} 
+              currentElectionId={currentElectionId}
+              kycUser={kycUser}
+              jwtToken={jwtToken}
+              onUserUpdate={(updatedUser) => {
+                 setKycUser(updatedUser);
+                 const session = JSON.parse(localStorage.getItem('voting_session'));
+                 if(session) {
+                    session.user = updatedUser;
+                    localStorage.setItem('voting_session', JSON.stringify(session));
+                 }
+              }}
+            />
             <TransactionLedger contract={contract} isAdmin={isAdmin} />
           </div>
         )}

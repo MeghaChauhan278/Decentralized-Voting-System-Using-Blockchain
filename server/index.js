@@ -111,13 +111,14 @@ app.post("/api/verify", (req, res) => {
       });
     }
 
+    const returnedUser = { ...user, hasFaceRegistered: !!user.faceDescriptor };
+
     res.json({ 
       token, 
-      user,
+      user: returnedUser,
       isNewUser: false,
       message: "Login successful" 
     });
-
   } catch (error) {
     res.status(400).json({ error: "Signature verification failed" });
   }
@@ -147,6 +148,7 @@ app.post("/api/register", authenticateToken, (req, res) => {
     documentId,
     address,
     documentApproved: false,
+    hasFaceRegistered: false,
     createdAt: new Date().toISOString()
   };
 
@@ -204,7 +206,8 @@ app.put("/api/profile", authenticateToken, (req, res) => {
   if (alternateMobileNo !== undefined) db.users[userIndex].alternateMobileNo = alternateMobileNo;
   
   writeDB(db);
-  res.json({ message: "Profile updated successfully", user: db.users[userIndex] });
+  const returnedUser = { ...db.users[userIndex], hasFaceRegistered: !!db.users[userIndex].faceDescriptor };
+  res.json({ message: "Profile updated successfully", user: returnedUser });
 });
 
 // 8. Family - Search User by Document ID (Protected)
@@ -331,6 +334,58 @@ app.post("/api/family/respond", authenticateToken, (req, res) => {
 
   writeDB(db);
   res.json({ message: `Request ${action}ed successfully`, request: familyReq });
+});
+
+// 12. Register Face Descriptor
+app.post("/api/register-face", authenticateToken, (req, res) => {
+  const { descriptor } = req.body;
+  if (!descriptor || !Array.isArray(descriptor)) {
+    return res.status(400).json({ error: "Invalid face descriptor" });
+  }
+
+  const address = req.user.address;
+  const db = readDB();
+  const userIndex = db.users.findIndex(u => u.address.toLowerCase() === address.toLowerCase());
+
+  if (userIndex === -1) return res.status(404).json({ error: "User not found" });
+
+  db.users[userIndex].faceDescriptor = descriptor;
+  db.users[userIndex].hasFaceRegistered = true;
+  writeDB(db);
+
+  const returnedUser = { ...db.users[userIndex], hasFaceRegistered: true };
+  res.json({ message: "Face registered successfully", user: returnedUser });
+});
+
+// 13. Verify Face Descriptor
+app.post("/api/verify-face", authenticateToken, (req, res) => {
+  const { descriptor } = req.body;
+  if (!descriptor || !Array.isArray(descriptor)) {
+    return res.status(400).json({ error: "Invalid face descriptor" });
+  }
+
+  const address = req.user.address;
+  const db = readDB();
+  const userIndex = db.users.findIndex(u => u.address.toLowerCase() === address.toLowerCase());
+
+  if (userIndex === -1) return res.status(404).json({ error: "User not found" });
+
+  const savedDescriptor = db.users[userIndex].faceDescriptor;
+  if (!savedDescriptor) return res.status(400).json({ error: "No face registered for this user" });
+
+  // Verify Euclidean distance
+  let distance = 0;
+  for (let i = 0; i < 128; i++) {
+    distance += Math.pow(savedDescriptor[i] - descriptor[i], 2);
+  }
+  distance = Math.sqrt(distance);
+
+  // Less than 0.6 is typically a match for Euclidean on 128d face embeddings
+  if (distance < 0.6) {
+    res.json({ success: true, message: "Face verified successfully" });
+  } else {
+    res.status(401).json({ success: false, error: "Face verification failed! Distance too high.", distance });
+  }
 });
 
 app.listen(PORT, () => {

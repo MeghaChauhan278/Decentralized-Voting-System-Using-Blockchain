@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
+import FaceAuthModal from './FaceAuthModal';
 
-export default function UserPanel({ contract, candidates, electionStatus, account, fetchState, disabledOverride, currentElectionId }) {
+export default function UserPanel({ contract, candidates, electionStatus, account, fetchState, disabledOverride, currentElectionId, kycUser, jwtToken, onUserUpdate }) {
   const [loading, setLoading] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [faceModal, setFaceModal] = useState(null); // { mode, candidateId }
 
   useEffect(() => {
     checkVoterStatus();
@@ -23,7 +25,24 @@ export default function UserPanel({ contract, candidates, electionStatus, accoun
     }
   };
 
-  const castVote = async (candidateId) => {
+  const handleVoteClick = (candidateId) => {
+    if (!kycUser?.hasFaceRegistered) {
+      setFaceModal({ mode: 'register', candidateId });
+    } else {
+      setFaceModal({ mode: 'verify', candidateId });
+    }
+  };
+
+  const handleFaceSuccess = async (data) => {
+    const candidateId = faceModal.candidateId;
+    if (faceModal.mode === 'register') {
+      onUserUpdate(data);
+    }
+    setFaceModal(null);
+    await executeVote(candidateId);
+  };
+
+  const executeVote = async (candidateId) => {
     setLoading(true);
     const tid = toast.loading("Please sign the transaction in your wallet...");
     try {
@@ -50,6 +69,15 @@ export default function UserPanel({ contract, candidates, electionStatus, accoun
 
   return (
     <div className="bg-gray-900 p-6 sm:p-10 rounded-3xl border border-gray-800 shadow-2xl relative mt-8">
+      {faceModal && (
+         <FaceAuthModal 
+            mode={faceModal.mode} 
+            jwtToken={jwtToken} 
+            onSuccess={handleFaceSuccess} 
+            onClose={() => setFaceModal(null)} 
+         />
+      )}
+      
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
         <h2 className="text-3xl sm:text-4xl font-extrabold text-white flex items-center gap-4">
           <div className="p-3 bg-blue-500/10 rounded-2xl">
@@ -113,14 +141,14 @@ export default function UserPanel({ contract, candidates, electionStatus, accoun
                 </div>
 
                 <button 
-                  onClick={() => castVote(c.id)}
+                  onClick={() => handleVoteClick(c.id)}
                   className="w-full bg-blue-600 hover:bg-blue-500 text-white disabled:bg-gray-800 disabled:text-gray-600 disabled:border-transparent disabled:shadow-none border border-blue-500/50 py-4 rounded-2xl font-bold text-lg transition-all shadow-[0_5px_20px_rgba(59,130,246,0.3)] hover:shadow-[0_8px_30px_rgba(59,130,246,0.5)] active:scale-95 cursor-pointer relative z-10 hidden sm:block"
                   disabled={!electionStatus.active || loading || hasVoted || !isAuthorized || disabledOverride}
                 >
                   {hasVoted ? 'Vote Submitted' : (!isAuthorized || disabledOverride) ? 'Not Authorized' : electionStatus.active ? 'Cast Vote Now' : 'Voting Closed'}
                 </button>
                 <button 
-                  onClick={() => castVote(c.id)}
+                  onClick={() => handleVoteClick(c.id)}
                   className="w-full bg-blue-600 hover:bg-blue-500 text-white disabled:bg-gray-800 disabled:text-gray-500 py-3 rounded-xl font-bold transition-all active:scale-95 sm:hidden"
                   disabled={!electionStatus.active || loading || hasVoted || !isAuthorized || disabledOverride}
                 >
